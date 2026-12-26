@@ -42,6 +42,7 @@ $('f').onsubmit=async e=>{e.preventDefault();window.mindcase?.start();$('err').t
  }catch(x){$('err').textContent=x.message}finally{$('b').disabled=false;$('b').textContent='Check risk →'}};
 function render(d){const p=d.profile||{};$('card').style.display='block';
  $('card').innerHTML=(d.demo?'<div class="demo">DEMO DATA — connect the Mindcase API key for live checks of any handle.</div>':'')+
+ (d.warnings&&d.warnings.length?'<div class="demo">Partial data: '+d.warnings.map(esc).join(' ')+'</div>':'')+
  `<div class="top"><div class="score ${d.level}">${d.score}</div><div><div class="verdict">${esc(d.verdict)}</div>
  <div class="meta"><b>@${esc(d.handle)}</b>${p.name?' · '+esc(p.name):''}${p.verified?' · ✓ verified':''}<br>
  ${p.followers!=null?Number(p.followers).toLocaleString()+' followers · ':''}${d.counts.postsChecked} posts + ${d.counts.mentionsChecked} mentions checked${d.cached?' · cached':''}</div></div></div>`+
