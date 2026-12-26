@@ -1,6 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ScamCheck X — Before you connect your wallet</title>
 <meta name="description" content="Paste any X handle. Get a scam-risk score from profile age, impersonation patterns, wallet-bait posts and community complaints. Powered by Mindcase.">
+<script src="https://api.mindcase.co/badge.js" data-key="59030b86eba24365ace8c7911fb2d77e" defer></script>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#07090d;color:#e8ecf3}
 .wrap{max-width:880px;margin:0 auto;padding:28px 18px 60px}
@@ -29,15 +30,15 @@ button:disabled{opacity:.55}.ghost{background:#151c27;color:#e8ecf3;border:1px s
 <div class="examples">Try: <a data-h="freeclaim_99">@freeclaim_99</a> · <a data-h="ethereum">@ethereum</a> · or paste the account that just DM’d you</div>
 <div class="err" id="err"></div>
 <section class="card" id="card"></section>
-<p class="foot">ScamCheck is a risk signal, not a verdict. A low score never makes a link safe: always reach projects through their official website, never through DMs, replies or sponsored posts. Never share your seed phrase — no legitimate team will ask.</p>
+<p class="foot">ScamCheck is a risk signal, not a verdict. A low score never makes a link safe: always reach projects through their official website, never through DMs, replies or sponsored posts. Never share your seed phrase — no legitimate team will ask.<br><br>Privacy: the Mindcase contest badge runs a quick bot check and stores a scrambled IP address to count real users.</p>
 </main><script>
 const $=id=>document.getElementById(id);let last=null;
 fetch('/api/stats').then(r=>r.json()).then(s=>$('stats').textContent=s.live?'live data':s.checks+' checks · demo until API key is connected');
 document.querySelectorAll('[data-h]').forEach(a=>a.onclick=()=>{$('h').value=a.dataset.h;$('f').requestSubmit()});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-$('f').onsubmit=async e=>{e.preventDefault();$('err').textContent='';$('b').disabled=true;$('b').textContent='Scanning posts & mentions…';
+$('f').onsubmit=async e=>{e.preventDefault();window.mindcase?.start();$('err').textContent='';$('b').disabled=true;$('b').textContent='Scanning posts & mentions…';
  try{const r=await fetch('/api/check?handle='+encodeURIComponent($('h').value));const d=await r.json();
-  if(!r.ok)throw new Error(d.error||'Check failed');last=d;render(d);
+  if(!r.ok)throw new Error(d.error||'Check failed');last=d;render(d);window.mindcase?.finish();
  }catch(x){$('err').textContent=x.message}finally{$('b').disabled=false;$('b').textContent='Check risk →'}};
 function render(d){const p=d.profile||{};$('card').style.display='block';
  $('card').innerHTML=(d.demo?'<div class="demo">DEMO DATA — connect the Mindcase API key for live checks of any handle.</div>':'')+
