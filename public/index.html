@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ScamCheck X — Before you connect your wallet</title>
+<meta name="description" content="Paste any X handle. Get a scam-risk score from profile age, impersonation patterns, wallet-bait posts and community complaints. Powered by Mindcase.">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#07090d;color:#e8ecf3}
+.wrap{max-width:880px;margin:0 auto;padding:28px 18px 60px}
+.badge{display:inline-block;border:1px solid #2a3342;border-radius:999px;padding:5px 12px;font-size:13px;color:#9fb0c3}
+h1{font-size:clamp(38px,7vw,68px);line-height:.98;margin:18px 0 12px;letter-spacing:-.03em}
+h1 span{color:#ffcf3f}.sub{color:#aebacd;font-size:18px;line-height:1.55;max-width:680px}
+form{display:flex;gap:10px;margin:26px 0 10px;flex-wrap:wrap}
+input{flex:1;min-width:240px;background:#0e131b;border:1px solid #2a3342;border-radius:14px;color:#fff;padding:16px 18px;font-size:18px}
+button{background:#ffcf3f;border:0;border-radius:14px;padding:16px 24px;font-size:17px;font-weight:800;cursor:pointer;color:#111}
+button:disabled{opacity:.55}.ghost{background:#151c27;color:#e8ecf3;border:1px solid #2a3342}
+.examples{color:#8fa0b5;font-size:14px}.examples a{color:#ffcf3f;cursor:pointer;text-decoration:none}
+.card{margin-top:26px;background:#0e131b;border:1px solid #232d3d;border-radius:22px;padding:24px;display:none}
+.top{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.score{width:118px;height:118px;border-radius:50%;display:grid;place-items:center;font-size:38px;font-weight:900;border:10px solid #333;flex:none}
+.high{border-color:#ff4d4d;color:#ff6b6b}.medium{border-color:#ff9f2e;color:#ffb35c}.low{border-color:#ffcf3f;color:#ffcf3f}.good{border-color:#2ee06f;color:#2ee06f}
+.verdict{font-size:24px;font-weight:850}.meta{color:#9fb0c3;margin-top:6px;line-height:1.5}
+.signal{border-top:1px solid #1e2735;padding:14px 0}.signal b{display:block}.signal p{margin:4px 0 0;color:#aebacd;line-height:1.5}
+.pts{float:right;font-weight:800}.demo{background:#3a2b00;color:#ffcf3f;border-radius:10px;padding:10px 14px;margin-bottom:16px;font-weight:700}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.foot{color:#71839a;font-size:13px;line-height:1.6;margin-top:34px}
+.err{color:#ff6b6b;font-weight:700;margin-top:14px}
+</style></head><body><main class="wrap">
+<div class="badge">🛡️ Powered by Mindcase API · <span id="stats">checking…</span></div>
+<h1>Before you connect<br>your wallet, <span>check the handle.</span></h1>
+<p class="sub">Paste any X account pushing an airdrop, giveaway or “official support”. ScamCheck scores impersonation patterns, account age, wallet-bait posts, suspicious links and community scam complaints — in seconds.</p>
+<form id="f"><input id="h" placeholder="@handle or x.com/handle" autocomplete="off" autofocus><button id="b">Check risk →</button></form>
+<div class="examples">Try: <a data-h="freeclaim_99">@freeclaim_99</a> · <a data-h="ethereum">@ethereum</a> · or paste the account that just DM’d you</div>
+<div class="err" id="err"></div>
+<section class="card" id="card"></section>
+<p class="foot">ScamCheck is a risk signal, not a verdict. A low score never makes a link safe: always reach projects through their official website, never through DMs, replies or sponsored posts. Never share your seed phrase — no legitimate team will ask.</p>
+</main><script>
+const $=id=>document.getElementById(id);let last=null;
+fetch('/api/stats').then(r=>r.json()).then(s=>$('stats').textContent=s.live?'live data':s.checks+' checks · demo until API key is connected');
+document.querySelectorAll('[data-h]').forEach(a=>a.onclick=()=>{$('h').value=a.dataset.h;$('f').requestSubmit()});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('f').onsubmit=async e=>{e.preventDefault();$('err').textContent='';$('b').disabled=true;$('b').textContent='Scanning posts & mentions…';
+ try{const r=await fetch('/api/check?handle='+encodeURIComponent($('h').value));const d=await r.json();
+  if(!r.ok)throw new Error(d.error||'Check failed');last=d;render(d);
+ }catch(x){$('err').textContent=x.message}finally{$('b').disabled=false;$('b').textContent='Check risk →'}};
+function render(d){const p=d.profile||{};$('card').style.display='block';
+ $('card').innerHTML=(d.demo?'<div class="demo">DEMO DATA — connect the Mindcase API key for live checks of any handle.</div>':'')+
+ `<div class="top"><div class="score ${d.level}">${d.score}</div><div><div class="verdict">${esc(d.verdict)}</div>
+ <div class="meta"><b>@${esc(d.handle)}</b>${p.name?' · '+esc(p.name):''}${p.verified?' · ✓ verified':''}<br>
+ ${p.followers!=null?Number(p.followers).toLocaleString()+' followers · ':''}${d.counts.postsChecked} posts + ${d.counts.mentionsChecked} mentions checked${d.cached?' · cached':''}</div></div></div>`+
+ d.signals.map(s=>`<div class="signal"><span class="pts">${s.points>0?'+':''}${s.points}</span><b>${esc(s.title)}</b><p>${esc(s.detail)}</p></div>`).join('')+
+ `<div class="actions"><button onclick="shareX()">Post this warning on X</button><button class="ghost" onclick="downloadCard()">Download share card (PNG)</button><button class="ghost" onclick="copyResult()">Copy result</button></div>`;
+ $('card').scrollIntoView({behavior:'smooth'})}
+function shareText(){return `🛡️ ScamCheck X: @${last.handle} scored ${last.score}/100 risk — ${last.verdict}. Check any handle before you connect your wallet:`}
+function shareX(){open('https://twitter.com/intent/tweet?text='+encodeURIComponent(shareText()+' '+location.href),'_blank')}
+function copyResult(){navigator.clipboard.writeText(shareText()+' '+location.href);alert('Copied!')}
+function downloadCard(){const c=document.createElement('canvas');c.width=1200;c.height=675;const x=c.getContext('2d');
+ x.fillStyle='#07090d';x.fillRect(0,0,1200,675);x.fillStyle='#ffcf3f';x.font='900 54px system-ui';x.fillText('ScamCheck X',60,90);
+ x.fillStyle='#fff';x.font='800 64px system-ui';x.fillText('@'+last.handle,60,210);
+ const col={high:'#ff4d4d',medium:'#ff9f2e',low:'#ffcf3f',good:'#2ee06f'}[last.level];
+ x.fillStyle=col;x.font='900 170px system-ui';x.fillText(last.score+'/100',60,400);
+ x.fillStyle='#e8ecf3';x.font='700 40px system-ui';
+ const words=last.verdict.split(' ');let line='',y=480;for(const w of words){if((line+w).length>42){x.fillText(line,60,y);y+=52;line=''}line+=w+' '}x.fillText(line,60,y);
+ x.fillStyle='#8fa0b5';x.font='28px system-ui';x.fillText('Before you connect your wallet, check the handle.',60,625);
+ const a=document.createElement('a');a.download='scamcheck-'+last.handle+'.png';a.href=c.toDataURL('image/png');a.click()}
+</script></body></html>
