@@ -1,0 +1,1 @@
+{"description":"Check any X handle for crypto scam risk before connecting your wallet. Powered by Mindcase.","engines":{"node":">=18"},"main":"server.js","name":"scamcheck-x","private":true,"scripts":{"start":"node server.js","test":"node test/score.test.js"},"version":"0.1.0"}
