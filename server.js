@@ -18,30 +18,40 @@ function extractRows(data){
   for(const v of Object.values(data)){const r=extractRows(v);if(r.length)return r}
   return [];
 }
-async function mindcase(endpoint,params){
+async function mindcase(endpoint,params,timeoutMs=45000){
   const res=await fetch(`https://api.mindcase.co/v1/data/${endpoint}/run?wait=true`,{
     method:'POST',headers:{Authorization:`Bearer ${KEY}`,'Content-Type':'application/json'},
-    body:JSON.stringify({params}),signal:AbortSignal.timeout(60000)});
+    body:JSON.stringify({params}),signal:AbortSignal.timeout(timeoutMs)});
   if(!res.ok)throw new Error(`Mindcase ${endpoint} HTTP ${res.status}`);
   return extractRows(await res.json());
 }
+const settledRows=r=>r.status==='fulfilled'?r.value:null;
 async function checkHandle(handle){
   const cached=cache.get(handle);
-  if(cached&&Date.now()-cached.at<10*60e3)return {...cached.data,cached:true};
-  let profile,tweets,mentions,demo=false;
+  const ttl=cached&&cached.data.warnings&&cached.data.warnings.length?2*60e3:10*60e3;
+  if(cached&&Date.now()-cached.at<ttl)return {...cached.data,cached:true};
+  let profile,tweets,mentions,demo=false;const warnings=[];
   if(KEY){
-    const [profiles,own,ment]=await Promise.all([
-      mindcase('twitter/profiles',{inputs:[handle],maxResults:0}),
-      mindcase('twitter/tweets',{inputs:handle,maxResults:30}),
-      mindcase('twitter/tweets',{query:`@${handle} (scam OR rug OR drainer OR phishing OR fake) -from:${handle}`,maxResults:30}),
+    // Mentions search is the slowest lane (53s observed for a no-result query),
+    // so it gets a short leash and must never sink the whole check.
+    const [profilesR,ownR,mentR]=await Promise.allSettled([
+      mindcase('twitter/profiles',{inputs:[handle],maxResults:1},45000),
+      mindcase('twitter/tweets',{inputs:handle,maxResults:20},45000),
+      mindcase('twitter/tweets',{query:`@${handle} (scam OR rug OR drainer OR phishing OR fake) -from:${handle}`,maxResults:10},20000),
     ]);
-    profile=profiles.length?normalizeProfile(profiles[0],handle):null;
-    tweets=own.map(normalizeTweet);mentions=ment.map(normalizeTweet);
+    const profiles=settledRows(profilesR),own=settledRows(ownR),ment=settledRows(mentR);
+    if(!profiles&&!own)throw new Error('Mindcase profile and posts both unavailable');
+    if(!profiles)warnings.push('Profile lookup timed out; profile signals use post author data.');
+    if(!own)warnings.push('Recent posts could not be loaded; score uses profile and mentions only.');
+    if(!ment)warnings.push('Community-mention search timed out; complaints were not checked this time.');
+    profile=profiles&&profiles.length?normalizeProfile(profiles[0],handle)
+      :own&&own.length&&own[0].author?normalizeProfile(own[0].author,handle):null;
+    tweets=(own||[]).map(normalizeTweet);mentions=(ment||[]).map(normalizeTweet);
   }else{
     demo=true;const d=DEMO[handle.toLowerCase()]||DEMO['freeclaim_99'];
     profile=normalizeProfile(d.profile,handle);tweets=d.tweets.map(normalizeTweet);mentions=d.mentions.map(normalizeTweet);
   }
-  const result={handle,profile,demo,checkedAt:new Date().toISOString(),...scoreAccount({handle,profile,tweets,mentions})};
+  const result={handle,profile,demo,warnings,checkedAt:new Date().toISOString(),...scoreAccount({handle,profile,tweets,mentions})};
   cache.set(handle,{at:Date.now(),data:result});checks++;
   return result;
 }
